@@ -4,7 +4,7 @@ from simple_pid import PID
 
 import parameters as par
 from action import control, obtener_fase, ControladorSecuencial
-from geometria import (coordenadas_desde_blobs, error_hacia_objetivo, distancia,
+from geometria import (distancia,
                        vector_unitario, rumbo_robot, angulo_a_direccion)
 from .tipos import Resultado, EN_CURSO, COMPLETADA, pendiente
 
@@ -56,17 +56,18 @@ def _girar_hacia(memoria, dt, rumbo, direccion):
     return float(v), False
 
 
-def _avanzar_hacia(cancha, dt, memoria, objetivo, velocidad, tolerancia):
+def _avanzar_hacia(cancha, dt, memoria, objetivo, velocidad, tolerancia, desde_centro=False):
     """Navega al punto `objetivo`: gira en el lugar si el error angular es grande y
     avanza corrigiendo rumbo si es pequeño. Devuelve (u, v, llegado)."""
     rumbo = _rumbo(cancha)
     if rumbo is None:
         return 0.0, 0.0, False
     frente = cancha.delantero.centro
-    dist = distancia(frente, objetivo)
+    origen = cancha.posicion_robot if desde_centro else frente
+    dist = distancia(origen, objetivo)
     if dist <= tolerancia:
         return 0.0, 0.0, True
-    direccion = vector_unitario(frente, objetivo)
+    direccion = vector_unitario(origen, objetivo)
     angulo = angulo_a_direccion(rumbo, direccion)
 
     if memoria.get("girando"):
@@ -150,8 +151,8 @@ def _ataque(cancha, dt, memoria, nombre, golpear):
     fase = memoria.setdefault("fase", "POSICIONAR")
 
     if fase == "POSICIONAR":
-        objetivo = (balon[0] - direccion[0] * par.DISTANCIA_DETRAS_BALON_PX,
-                    balon[1] - direccion[1] * par.DISTANCIA_DETRAS_BALON_PX)
+        detras = par.DISTANCIA_DETRAS_GOLPE_PX if golpear else par.DISTANCIA_DETRAS_BALON_PX
+        objetivo = (balon[0] - direccion[0] * detras, balon[1] - direccion[1] * detras)
         u, v, llegado = _avanzar_hacia(cancha, dt, memoria, objetivo,
                                        par.VELOCIDAD_NAVEGACION, par.TOLERANCIA_PUNTO_PX)
         if llegado:
@@ -229,6 +230,7 @@ def aproximar_balon(cancha, dt, memoria):
 
 
 def ir_centro(cancha, dt, memoria):
+    """Lleva el centro del robot al centro de la pista, corrigiendo rumbo mientras avanza."""
     objetivo = cancha.centro_cancha
     if objetivo is None and cancha.linea_central is not None:
         primero, segundo = cancha.linea_central
@@ -236,20 +238,15 @@ def ir_centro(cancha, dt, memoria):
                     (primero[1] + segundo[1]) / 2)
     if objetivo is None:
         return pendiente("ir_centro: falta definir la línea central")
-
-    coordenadas = coordenadas_desde_blobs({
-        "DELANTE": cancha.delantero,
-        "ATRAS": cancha.trasero,
-    })
-    estado = error_hacia_objetivo(coordenadas, objetivo)
-    if estado is None:
+    if _rumbo(cancha) is None:
         return pendiente("ir_centro: faltan marcadores del robot válidos")
 
-    u, v = control(estado, dt=dt)
-    fase = obtener_fase()
-    if fase == ControladorSecuencial.DETENIDO:
+    u, v, llegado = _avanzar_hacia(cancha, dt, memoria, objetivo,
+                                   par.VELOCIDAD_NAVEGACION, par.TOLERANCIA_PUNTO_PX,
+                                   desde_centro=True)
+    if llegado:
         return Resultado(fase="CENTRO ALCANZADO", estado=COMPLETADA)
-    return Resultado(u, v, f"IR AL CENTRO: {fase}", EN_CURSO)
+    return Resultado(u, v, "IR AL CENTRO", EN_CURSO)
 
 
 def empujar_recto(cancha, dt, memoria):

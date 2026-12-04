@@ -72,7 +72,9 @@ TOLERANCIA_PUNTO_PX = 12.0
 ANGULO_SOLO_GIRO_GRADOS = 25.0  # Sobre este error gira en el lugar; bajo la mitad vuelve a avanzar
 DISTANCIA_FRENADO_PX = 80.0     # Desde esta distancia reduce la velocidad al acercarse
 FRACCION_VELOCIDAD_MINIMA = 0.3
-VELOCIDAD_NAVEGACION = 90.0     # rad/s (<= MAX_AVANCE)
+# Las velocidades de rutina están en rad/s de rueda y MAX_RPM_FISICO (100 RPM = 10.47 rad/s)
+# las satura: valores mayores no aumentan la velocidad real.
+VELOCIDAD_NAVEGACION = 7.0
 
 # Mantener rumbo mientras avanza (más agresivo que el giro en el lugar)
 KP_RUMBO = 0.8
@@ -81,9 +83,10 @@ MAX_RUMBO = 30.0
 
 # Empuje y golpe
 DISTANCIA_DETRAS_BALON_PX = 90.0  # Punto de preparación detrás del balón respecto al arco
-VELOCIDAD_EMPUJE = 70.0
-VELOCIDAD_GOLPE = 140.0
-VELOCIDAD_RETROCESO = 60.0
+VELOCIDAD_EMPUJE = 5.0
+VELOCIDAD_GOLPE = 10.5            # ~100 RPM, el máximo permitido
+VELOCIDAD_RETROCESO = 5.0
+DISTANCIA_DETRAS_GOLPE_PX = 250.0  # Más carrera de impulso: la rampa limita la aceleración
 DISTANCIA_CONTACTO_PX = 25.0      # Distancia centro delantero - balón que cuenta como golpe
 TIEMPO_RETROCESO_S = 0.5
 TIEMPO_ESPERA_GOL_S = 1.5
