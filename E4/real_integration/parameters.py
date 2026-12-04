@@ -67,8 +67,14 @@ ANCHO_ARCO_FRAC = 0.35
 # Tolerancia de profundidad para dar el gol por válido (px).
 MARGEN_GOL_PX = 5.0
 
+# Distancia de la superficie jugable al borde del frame (px), si la cámara encuadra más
+# que la cancha. 0 = el frame es la cancha.
+BORDE_CAMPO_X_PX = 0.0
+BORDE_CAMPO_Y_PX = 0.0
+
 # Navegación a un punto
 TOLERANCIA_PUNTO_PX = 12.0
+RADIO_RODEO_PX = 110.0  # Distancia mínima al balón al aproximarse por detrás
 ANGULO_SOLO_GIRO_GRADOS = 25.0  # Sobre este error gira en el lugar; bajo la mitad vuelve a avanzar
 DISTANCIA_FRENADO_PX = 80.0     # Desde esta distancia reduce la velocidad al acercarse
 FRACCION_VELOCIDAD_MINIMA = 0.3
@@ -83,6 +89,7 @@ MAX_RUMBO = 30.0
 
 # Empuje y golpe
 DISTANCIA_DETRAS_BALON_PX = 90.0  # Punto de preparación detrás del balón respecto al arco
+DISTANCIA_MIRA_PX = 60.0          # Punto de mira más allá del balón sobre la línea al arco
 VELOCIDAD_EMPUJE = 5.0
 VELOCIDAD_GOLPE = 10.5            # ~100 RPM, el máximo permitido
 VELOCIDAD_RETROCESO = 5.0
@@ -92,9 +99,13 @@ TIEMPO_RETROCESO_S = 0.5
 TIEMPO_ESPERA_GOL_S = 1.5
 VELOCIDAD_BALON_MOVIENDO_PX_S = 20.0
 MARGEN_FIN_CANCHA_PX = 25.0
+TIEMPO_BLOQUEO_S = 6.0            # Robot sin avanzar 10 px en este tiempo: detener
+MAX_REINTENTOS = 6               # Veces que puede reposicionarse antes de detenerse
+TIEMPO_SIN_PROGRESO_S = 15.0      # Sin acercar el balón al arco 10 px en este tiempo: detener
 
 # Bonus: defensa
 DISTANCIA_DEFENSA_PX = 60.0       # Línea de defensa medida desde el arco propio hacia la cancha
+DISTANCIA_SEGURA_BALON_PX = 90.0  # Distancia mínima al balón al interponerse (sin contacto)
 FRACCION_INTERPOSICION = 0.35     # Posición entre arco propio (0) y balón (1)
 TOLERANCIA_DEFENSA_PX = 15.0
 VELOCIDAD_AMENAZA_PX_S = 40.0     # Velocidad del balón hacia el arco propio para predecir

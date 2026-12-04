@@ -94,15 +94,16 @@ def _avanzar_con_rumbo(cancha, dt, memoria, direccion, velocidad):
             float(_pid_rumbo(memoria)(angulo, dt=dt)))
 
 
-def _llego_al_borde(cancha, punto, rumbo):
-    """True si `punto` está junto al borde del frame hacia el que apunta el rumbo."""
+def _llego_al_borde(cancha, punto, rumbo, margen):
+    """True si `punto` está a menos de `margen` px del borde del frame hacia el que
+    apunta el rumbo."""
     if cancha.frame is None:
         return False
-    alto, ancho = cancha.frame.shape[:2]
-    m = par.MARGEN_FIN_CANCHA_PX
+    x0, y0, x1, y1 = _limites_cancha(cancha)
+    m = margen
     x, y = punto
-    return ((rumbo[0] > 0.5 and x > ancho - m) or (rumbo[0] < -0.5 and x < m)
-            or (rumbo[1] > 0.5 and y > alto - m) or (rumbo[1] < -0.5 and y < m))
+    return ((rumbo[0] > 0.5 and x > x1 - m) or (rumbo[0] < -0.5 and x < x0 + m)
+            or (rumbo[1] > 0.5 and y > y1 - m) or (rumbo[1] < -0.5 and y < y0 + m))
 
 
 def _velocidad_balon(cancha, dt, memoria):
@@ -117,6 +118,46 @@ def _velocidad_balon(cancha, dt, memoria):
     memoria["vel_balon"] = (0.6 * previa[0] + 0.4 * instantanea[0],
                             0.6 * previa[1] + 0.4 * instantanea[1])
     return memoria["vel_balon"]
+
+
+def _limites_cancha(cancha):
+    """(x_min, y_min, x_max, y_max) de la superficie jugable dentro del frame."""
+    alto, ancho = cancha.frame.shape[:2]
+    return (par.BORDE_CAMPO_X_PX, par.BORDE_CAMPO_Y_PX,
+            ancho - par.BORDE_CAMPO_X_PX, alto - par.BORDE_CAMPO_Y_PX)
+
+
+def _dentro_de_cancha(cancha, punto):
+    """Ajusta un punto para que quede dentro de la cancha, con margen de seguridad."""
+    if cancha.frame is None:
+        return punto
+    x0, y0, x1, y1 = _limites_cancha(cancha)
+    m = par.MARGEN_FIN_CANCHA_PX * 2
+    return (max(x0 + m, min(x1 - m, punto[0])), max(y0 + m, min(y1 - m, punto[1])))
+
+
+def _ruta_evitando_balon(cancha, origen, destino, balon):
+    """Devuelve el próximo punto a seguir para ir de origen a destino sin atravesar el
+    balón: si el segmento pasa cerca, rodea el balón por el lado más cercano."""
+    dx, dy = destino[0] - origen[0], destino[1] - origen[1]
+    largo2 = dx * dx + dy * dy
+    if largo2 < 1e-6:
+        return destino
+    t = ((balon[0] - origen[0]) * dx + (balon[1] - origen[1]) * dy) / largo2
+    if not 0.0 < t < 1.0:
+        return destino
+    cx, cy = origen[0] + t * dx, origen[1] + t * dy
+    if math.hypot(balon[0] - cx, balon[1] - cy) >= par.RADIO_RODEO_PX:
+        return destino
+    largo = math.sqrt(largo2)
+    normal = (-dy / largo, dx / largo)
+    lado = 1.0 if ((origen[0] - balon[0]) * normal[0] + (origen[1] - balon[1]) * normal[1]) >= 0 else -1.0
+    via = (balon[0] + normal[0] * lado * par.RADIO_RODEO_PX * 1.3,
+           balon[1] + normal[1] * lado * par.RADIO_RODEO_PX * 1.3)
+    via = _dentro_de_cancha(cancha, via)
+    if distancia(origen, via) < par.TOLERANCIA_PUNTO_PX * 2:
+        return destino  # Ya está en el rodeo: seguir hacia el destino.
+    return via
 
 
 def _datos_ataque(cancha):
@@ -148,13 +189,34 @@ def _ataque(cancha, dt, memoria, nombre, golpear):
         return pendiente(f"{nombre}: faltan balón o marcadores válidos")
     balon, arco, direccion = datos
     frente = cancha.delantero.centro
+
+    # Detenerse si el balón no se acerca al arco (obstáculo) o si hay demasiados reintentos.
+    # Mientras se posiciona o alinea (viajes largos) no se cuenta el tiempo sin progreso.
+    d_arco = distancia(balon, arco)
+    if d_arco < memoria.get("mejor_dist", float("inf")) - 10.0:
+        memoria["mejor_dist"] = d_arco
+        memoria["sin_progreso"] = 0.0
+    elif memoria.get("fase", "POSICIONAR") in ("POSICIONAR", "ALINEAR"):
+        memoria["sin_progreso"] = 0.0
+    else:
+        memoria["sin_progreso"] = memoria.get("sin_progreso", 0.0) + dt
+        if memoria["sin_progreso"] > par.TIEMPO_SIN_PROGRESO_S:
+            return pendiente(f"{nombre}: sin progreso, revisar obstáculo")
+    if memoria.get("intentos", 0) > par.MAX_REINTENTOS:
+        return pendiente(f"{nombre}: demasiados reintentos")
+
     fase = memoria.setdefault("fase", "POSICIONAR")
 
     if fase == "POSICIONAR":
-        detras = par.DISTANCIA_DETRAS_GOLPE_PX if golpear else par.DISTANCIA_DETRAS_BALON_PX
-        objetivo = (balon[0] - direccion[0] * detras, balon[1] - direccion[1] * detras)
-        u, v, llegado = _avanzar_hacia(cancha, dt, memoria, objetivo,
+        # Distancia desde el borde delantero real: se suma el offset del marcador delantero.
+        detras = ((par.DISTANCIA_DETRAS_GOLPE_PX if golpear else par.DISTANCIA_DETRAS_BALON_PX)
+                  + par.OFFSET_FRENTE_PX)
+        objetivo = _dentro_de_cancha(cancha, (balon[0] - direccion[0] * detras,
+                                              balon[1] - direccion[1] * detras))
+        ruta = _ruta_evitando_balon(cancha, frente, objetivo, balon)
+        u, v, llegado = _avanzar_hacia(cancha, dt, memoria, ruta,
                                        par.VELOCIDAD_NAVEGACION, par.TOLERANCIA_PUNTO_PX)
+        llegado = llegado and ruta == objetivo
         if llegado:
             memoria["fase"] = "ALINEAR"
             memoria["alineados"] = 0
@@ -178,8 +240,15 @@ def _ataque(cancha, dt, memoria, nombre, golpear):
                           and abs(angulo_a_direccion(rumbo, hacia_balon)) > 60.0):
             memoria["fase"] = "POSICIONAR"
             memoria["girando"] = False
+            memoria["intentos"] = memoria.get("intentos", 0) + 1
             return Resultado(fase=f"{nombre}: REPOSICIONAR", estado=EN_CURSO)
-        meta = vector_unitario(frente, arco)
+        # Apuntar a un punto de la línea balón -> arco, algo más allá del balón: así el
+        # contacto es centrado aunque el robot esté levemente fuera de la línea.
+        punto_mira = (balon[0] + direccion[0] * par.DISTANCIA_MIRA_PX,
+                      balon[1] + direccion[1] * par.DISTANCIA_MIRA_PX)
+        meta = vector_unitario(frente, punto_mira)
+        if meta is None:
+            meta = direccion
         if golpear:
             if distancia(frente, balon) <= par.DISTANCIA_CONTACTO_PX:
                 memoria["fase"] = "RETROCEDER"
@@ -206,6 +275,7 @@ def _ataque(cancha, dt, memoria, nombre, golpear):
     if memoria["t"] >= par.TIEMPO_ESPERA_GOL_S and not moviendose:
         memoria["fase"] = "POSICIONAR"
         memoria["girando"] = False
+        memoria["intentos"] = memoria.get("intentos", 0) + 1
         memoria.pop("vel_balon", None)
         memoria.pop("balon_prev", None)
         return Resultado(fase=f"{nombre}: REINTENTAR", estado=EN_CURSO)
@@ -255,8 +325,23 @@ def empujar_recto(cancha, dt, memoria):
     if rumbo is None:
         return pendiente("empujar_recto: faltan marcadores del robot válidos")
     rumbo_inicial = memoria.setdefault("rumbo_inicial", rumbo)
-    if _llego_al_borde(cancha, cancha.delantero.centro, rumbo_inicial):
+    # El borde real del robot está OFFSET_FRENTE_PX delante del marcador delantero.
+    frente = cancha.delantero.centro
+    balon = cancha.posicion_balon
+    if (_llego_al_borde(cancha, frente, rumbo_inicial,
+                        par.MARGEN_FIN_CANCHA_PX + par.OFFSET_FRENTE_PX)
+            or (balon is not None
+                and _llego_al_borde(cancha, balon, rumbo_inicial, par.MARGEN_FIN_CANCHA_PX))):
         return Resultado(fase="FIN DE CANCHA", estado=COMPLETADA)
+
+    # Robot bloqueado (obstáculo, oponente): no seguir empujando indefinidamente.
+    referencia = memoria.setdefault("ref_progreso", (frente, 0.0))
+    if distancia(frente, referencia[0]) >= 10.0:
+        memoria["ref_progreso"] = (frente, 0.0)
+    else:
+        memoria["ref_progreso"] = (referencia[0], referencia[1] + dt)
+        if memoria["ref_progreso"][1] > par.TIEMPO_BLOQUEO_S:
+            return pendiente("empujar_recto: bloqueado, sin avance")
     u, v = _avanzar_con_rumbo(cancha, dt, memoria, rumbo_inicial, par.VELOCIDAD_EMPUJE)
     return Resultado(u, v, "EMPUJE RECTO", EN_CURSO)
 
@@ -294,13 +379,17 @@ def interponer_robot(cancha, dt, memoria):
     direccion = vector_unitario(arco, balon)
     if direccion is None:
         return pendiente("interponer_robot: balón sobre el arco")
-    largo = distancia(arco, balon) * par.FRACCION_INTERPOSICION
-    largo = max(largo, par.DISTANCIA_DEFENSA_PX)
+    d_balon = distancia(arco, balon)
+    largo = max(d_balon * par.FRACCION_INTERPOSICION, par.DISTANCIA_DEFENSA_PX)
+    # Nunca quedar a menos de DISTANCIA_SEGURA_BALON_PX del balón (no tocarlo).
+    largo = max(0.0, min(largo, d_balon - par.DISTANCIA_SEGURA_BALON_PX))
     objetivo = (arco[0] + direccion[0] * largo, arco[1] + direccion[1] * largo)
 
     if memoria.setdefault("fase", "MOVER") == "MOVER":
-        u, v, llegado = _avanzar_hacia(cancha, dt, memoria, objetivo,
+        ruta = _ruta_evitando_balon(cancha, cancha.delantero.centro, objetivo, balon)
+        u, v, llegado = _avanzar_hacia(cancha, dt, memoria, ruta,
                                        par.VELOCIDAD_NAVEGACION, par.TOLERANCIA_PUNTO_PX)
+        llegado = llegado and ruta == objetivo
         if llegado:
             memoria["fase"] = "ENFRENTAR"
             memoria["alineados"] = 0
@@ -343,8 +432,10 @@ def defender_arco(cancha, dt, memoria):
     objetivo = (linea[0] + lateral[0] * desplazamiento, linea[1] + lateral[1] * desplazamiento)
 
     velocidad = par.MAX_AVANCE if amenaza else par.VELOCIDAD_NAVEGACION
-    u, v, llegado = _avanzar_hacia(cancha, dt, memoria, objetivo,
+    ruta = _ruta_evitando_balon(cancha, cancha.delantero.centro, objetivo, balon)
+    u, v, llegado = _avanzar_hacia(cancha, dt, memoria, ruta,
                                    velocidad, par.TOLERANCIA_DEFENSA_PX)
+    llegado = llegado and ruta == objetivo
     if llegado:
         # En posición: quedar de frente al balón sin desplazarse.
         direccion = vector_unitario(cancha.delantero.centro, balon)
