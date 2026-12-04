@@ -7,7 +7,7 @@ from parameters import (
     KP_AVANCE, KI_AVANCE, KD_AVANCE, MAX_GIRO, MAX_AVANCE,
     TOLERANCIA_ANGULO_GRADOS, FRAMES_ALINEADO,
     VELOCIDAD_GIRO_CASI_CERO, TOLERANCIA_DISTANCIA_PX,
-    FRAMES_DETENIDO, VELOCIDAD_AVANCE_CASI_CERO
+    FRAMES_DETENIDO, VELOCIDAD_AVANCE_CASI_CERO, SIGNO_AVANCE
 )
 
 
@@ -73,7 +73,9 @@ class ControladorSecuencial:
 
         if self.fase == self.AVANZAR:
             # La orientación no se corrige durante el avance
-            u = self.pid_d(distancia, dt=dt)
+            # El PID entrega salida <= 0 al acercarse; SIGNO_AVANCE la convierte en
+            # la convención del robot (u > 0 = avanzar).
+            u = SIGNO_AVANCE * self.pid_d(distancia, dt=dt)
             if (distancia <= DISTANCIA_SEGURA_PX + TOLERANCIA_DISTANCIA_PX
                     and abs(u) <= VELOCIDAD_AVANCE_CASI_CERO):
                 self.frames_detenidos += 1

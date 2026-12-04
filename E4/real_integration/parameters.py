@@ -24,6 +24,10 @@ KD_AVANCE = 0.00289
 MAX_AVANCE = 150.0
 MAX_GIRO = 50.0
 
+# Signo aplicado a la salida del PID de avance: -1.0 => u > 0 = avanzar (convención de
+# comunicacion.py y del simulador Webots). Si el robot real retrocede, invertir aquí.
+SIGNO_AVANCE = -1.0
+
 # Histéresis temporal
 TOLERANCIA_ANGULO_GRADOS = 1.5
 FRAMES_ALINEADO = 2
@@ -50,3 +54,44 @@ MAX_DT_CONTROL_S = 1.0  # Ciclo de cámara demasiado lento -> frenar y rearmar
 
 # Tolerancia de pérdida visual: motores detenidos, pero robot aún armado.
 TIEMPO_MAX_SIN_DETECCION_S = 1.5
+
+
+# Parámetros de rutinas E4 (valores iniciales: requieren calibración en laboratorio)
+
+# Lado de la imagen donde está el arco ENEMIGO: "derecha", "izquierda", "arriba" o "abajo".
+LADO_ARCO_ENEMIGO = "derecha"
+# Distancia de la línea de arco al borde del frame, como fracción de la dimensión del eje largo.
+MARGEN_ARCO_FRAC = 0.04
+# Ancho de la boca del arco, como fracción de la dimensión corta del frame.
+ANCHO_ARCO_FRAC = 0.35
+# Tolerancia de profundidad para dar el gol por válido (px).
+MARGEN_GOL_PX = 5.0
+
+# Navegación a un punto
+TOLERANCIA_PUNTO_PX = 12.0
+ANGULO_SOLO_GIRO_GRADOS = 25.0  # Sobre este error gira en el lugar; bajo la mitad vuelve a avanzar
+DISTANCIA_FRENADO_PX = 80.0     # Desde esta distancia reduce la velocidad al acercarse
+FRACCION_VELOCIDAD_MINIMA = 0.3
+VELOCIDAD_NAVEGACION = 90.0     # rad/s (<= MAX_AVANCE)
+
+# Mantener rumbo mientras avanza (más agresivo que el giro en el lugar)
+KP_RUMBO = 0.8
+KD_RUMBO = 0.0
+MAX_RUMBO = 30.0
+
+# Empuje y golpe
+DISTANCIA_DETRAS_BALON_PX = 90.0  # Punto de preparación detrás del balón respecto al arco
+VELOCIDAD_EMPUJE = 70.0
+VELOCIDAD_GOLPE = 140.0
+VELOCIDAD_RETROCESO = 60.0
+DISTANCIA_CONTACTO_PX = 25.0      # Distancia centro delantero - balón que cuenta como golpe
+TIEMPO_RETROCESO_S = 0.5
+TIEMPO_ESPERA_GOL_S = 1.5
+VELOCIDAD_BALON_MOVIENDO_PX_S = 20.0
+MARGEN_FIN_CANCHA_PX = 25.0
+
+# Bonus: defensa
+DISTANCIA_DEFENSA_PX = 60.0       # Línea de defensa medida desde el arco propio hacia la cancha
+FRACCION_INTERPOSICION = 0.35     # Posición entre arco propio (0) y balón (1)
+TOLERANCIA_DEFENSA_PX = 15.0
+VELOCIDAD_AMENAZA_PX_S = 40.0     # Velocidad del balón hacia el arco propio para predecir

@@ -1,3 +1,4 @@
 docs/
 .vscode/
-simulador/*
+simulador/
+__pycache__/
