@@ -7,6 +7,8 @@ py .\perception.py --camera 0
 
 ## Entrega
 
+### Pendiente
+
 ### Rutinas
 
 | Movimiento | Implementado | Responsable |
