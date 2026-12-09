@@ -1,0 +1,9 @@
+{
+  "modo": "manual",
+  "rutinas": ["aproximar_balon"],
+  "escenario": "original",
+  "max_rad_s": 10.0,
+  "armado_inicial": false,
+  "interfaz": true,
+  "log_csv": true
+}

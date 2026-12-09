@@ -1,0 +1,9 @@
+# Temporales y perfiles locales de calibracion E4
+**/__pycache__/
+**/*.py[cod]
+robot/backend/calibracion_movimiento.json
+robot/backend/calibracion_avanzada.json
+robot/backend/mediciones_calibracion.json
+simulador/controllers/referee_supervisor/raw_files/*.raw
+simulador/controllers/supervisor_e4/*.bin
+simulador/controllers/e4_autocal_webots/resultados_sim/

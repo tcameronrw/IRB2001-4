@@ -1,0 +1,22 @@
+{
+  "escala": 11.70138888888889,
+  "limites_manual": [
+    1,
+    68,
+    1222,
+    659
+  ],
+  "centro_manual": [
+    607,
+    356
+  ],
+  "frame_shape": [
+    720,
+    1280
+  ],
+  "modo": "manual",
+  "secuencia": [
+    "aproximar_balon"
+  ],
+  "meta_golpe": 15.0
+}

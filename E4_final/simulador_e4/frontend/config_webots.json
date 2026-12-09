@@ -1,0 +1,17 @@
+{
+  "raw": "../referee_supervisor/raw_files/camera_b.raw",
+  "width": 1280,
+  "height": 720,
+  "orden_raw": "BGR",
+  "diametro_cm": 4.4,
+  "escala_referencia": 2.81,
+  "margen_cm": 4.0,
+  "max_rad_s": 4.0,
+  "alcance_golpe_cm": 20.0,
+  "modo": "manual",
+  "rutinas": [
+    "orientar_balon"
+  ],
+  "solo_vision": false,
+  "usar_perfil": true
+}
